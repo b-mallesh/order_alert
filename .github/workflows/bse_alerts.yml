@@ -21,7 +21,7 @@ jobs:
           python-version: '3.11'
 
       - name: Install dependencies
-        run: pip install requests pypdf yfinance
+        run: pip install curl_cffi pypdf
 
       - name: Run BSE Order Alert Script
         env:
