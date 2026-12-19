@@ -2,7 +2,7 @@ name: BSE Order Alerts Poller
 
 on:
   schedule:
-    - cron: '*/5 2-18 * * *'
+    - cron: '*/15 * * * 1-5'
   workflow_dispatch:
 
 permissions:
