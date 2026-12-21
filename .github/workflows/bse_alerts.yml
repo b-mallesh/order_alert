@@ -28,6 +28,6 @@ jobs:
         run: python bse_order_alerts.py
       - run: |
           git config user.name "github-actions"
-          git config user.email "github-actions@https://github.com"
+          git config user.email "actions@https://github.com"
           git add seen_orders.json
           git diff --quiet && git diff --staged --quiet || (git commit -m "Update seen orders" && git push)
