@@ -41,7 +41,6 @@ def analyze_pdf(session, pdf_file):
         text = re.sub(r"\s+", " ", " ".join((p.extract_text() or "") for p in reader.pages[:4]))
 
         amounts = []
-        # Match INR amounts
         for amt, unit in re.findall(r"(?:Rs\.?|INR|₹)\s*([\d,]+(?:\.\d+)?)\s*(Crores?|Cr\.?|Lakhs?|Lacs?|Million)?", text, re.I):
             try:
                 val = float(amt.replace(",", ""))
@@ -55,7 +54,6 @@ def analyze_pdf(session, pdf_file):
             else: continue
             if lbl not in amounts: amounts.append(lbl)
 
-        # Match USD / EUR amounts
         for cur, amt, unit in re.findall(r"(\$|USD|EUR|€)\s*([\d,]+(?:\.\d+)?)\s*(Million|Mn|Billion|Bn)?", text, re.I):
             try:
                 val = float(amt.replace(",", ""))
@@ -90,24 +88,46 @@ def get_metrics(session, scrip):
         return None
 
 def post_tg(msg):
+    if not BOT_TOKEN or not CHAT_ID:
+        raise ValueError("Missing TELEGRAM_BOT_TOKEN or TELEGRAM_CHAT_ID in GitHub Secrets!")
     url = f"https://{TG_HOST}/bot{BOT_TOKEN}/sendMessage"
-    requests.post(url, json={"chat_id": CHAT_ID, "text": msg, "parse_mode": "Markdown", "disable_web_page_preview": True}, timeout=10).raise_for_status()
+    r = requests.post(url, json={"chat_id": CHAT_ID, "text": msg, "parse_mode": "HTML", "disable_web_page_preview": True}, timeout=10)
+    if not r.ok:
+        raise RuntimeError(f"Telegram Error {r.status_code}: {r.text}")
+
+def esc(s):
+    return str(s).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
 
 def send_alert(o):
     pdf = f"{PDF_BASE}{o['pdf']}"
     scr = f"https://{SCR_HOST}/company/{o['scrip']}/"
-    mcap_line = f"📊 *Market Cap:* ₹{o['mcap']:,.0f} Cr\n" if o["mcap"] else ""
-    prc_line = f"📈 *Price:* ₹{o['price']:,.2f} ({o['chg']:+.2f}%)\n" if (o["price"] is not None and o["chg"] is not None) else ""
-    tgs_line = f"🏷️ *Tags:* {' | '.join(o['tags'])}\n" if o["tags"] else ""
-    post_tg(f"🚨 *BSE Award of Order Alert*\n\n🏢 *Company:* {o['name']} (`{o['scrip']}`)\n💰 *Value Mentioned:* {o['val']}\n{mcap_line}{prc_line}⏳ *Timeline:* {o['time']}\n{tgs_line}🕒 *Filed:* {o['dt']}\n📝 *Headline:* {o['head']}\n\n📄 [BSE PDF]({pdf}) | 🔍 [Screener]({scr})")
+    mcap_line = f"📊 <b>Market Cap:</b> ₹{o['mcap']:,.0f} Cr\n" if o["mcap"] else ""
+    prc_line = f"📈 <b>Price:</b> ₹{o['price']:,.2f} ({o['chg']:+.2f}%)\n" if (o["price"] is not None and o["chg"] is not None) else ""
+    tgs_line = f"🏷️ <b>Tags:</b> {esc(' | '.join(o['tags']))}\n" if o["tags"] else ""
+    msg = (
+        f"🚨 <b>BSE Award of Order Alert</b>\n\n"
+        f"🏢 <b>Company:</b> {esc(o['name'])} (<code>{esc(o['scrip'])}</code>)\n"
+        f"💰 <b>Value Mentioned:</b> {esc(o['val'])}\n"
+        f"{mcap_line}{prc_line}"
+        f"⏳ <b>Timeline:</b> {esc(o['time'])}\n"
+        f"{tgs_line}"
+        f"🕒 <b>Filed:</b> {esc(o['dt'])}\n"
+        f"📝 <b>Headline:</b> {esc(o['head'])}\n\n"
+        f"📄 <a href='{pdf}'>BSE PDF</a> | 🔍 <a href='{scr}'>Screener</a>"
+    )
+    post_tg(msg)
 
 def send_digest(orders, dt_lbl):
     if not orders:
-        post_tg(f"📅 *Weekend BSE Order Summary ({dt_lbl})*\n\nNo new Award of Order filings today.")
+        post_tg(f"📅 <b>Weekend BSE Order Summary ({dt_lbl})</b>\n\nNo new Award of Order filings today.")
         return
-    lines = [f"📅 *Weekend BSE Order Summary ({dt_lbl})* ({len(orders)} filings)\n"]
+    lines = [f"📅 <b>Weekend BSE Order Summary ({dt_lbl})</b> ({len(orders)} filings)\n"]
     for i, o in enumerate(orders, 1):
-        lines.append(f"*{i}. {o['name']}* (`{o['scrip']}`) — {o['val']}\n   📝 {o['head']}\n   📄 [PDF]({PDF_BASE}{o['pdf']}) | 🔍 [Screener](https://{SCR_HOST}/company/{o['scrip']}/)")
+        lines.append(
+            f"<b>{i}. {esc(o['name'])}</b> (<code>{esc(o['scrip'])}</code>) — {esc(o['val'])}\n"
+            f"   📝 {esc(o['head'])}\n"
+            f"   📄 <a href='{PDF_BASE}{o['pdf']}'>PDF</a> | 🔍 <a href='https://{SCR_HOST}/company/{o['scrip']}/'>Screener</a>"
+        )
     msg = "\n".join(lines)
     for i in range(0, len(msg), 3800):
         post_tg(msg[i:i+3800])
