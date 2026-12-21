@@ -121,7 +121,7 @@ def send_digest(orders, dt_lbl):
 
 def run():
     now = get_ist_now()
-    today = now.strftime("%Y%m%d")
+    today = "20261218"
     weekend = now.weekday() in (5, 6)
     h = {"Referer": REFERER, "Origin": f"https://{WEB_HOST}", "Accept": "application/json, text/plain, */*"}
     p = {"pageno": 1, "strCat": "Company Update", "strPrevDate": today, "strScrip": "", "strSearch": "P", "strToDate": today, "strType": "C", "subcategory": "Award of Order / Receipt of Order"}
