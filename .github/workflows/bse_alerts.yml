@@ -2,7 +2,12 @@ name: BSE Order Alerts Poller
 
 on:
   schedule:
-    - cron: '*/15 * * * 1-5'
+    - cron: '30-55/5 18 * * 0'
+    - cron: '*/5 19-23 * * 0'
+    - cron: '*/5 * * * 1-4'
+    - cron: '*/5 0-17 * * 5'
+    - cron: '0-25/5 18 * * 5'
+    - cron: '40 17 * * 6,0'
   workflow_dispatch:
 
 permissions:
@@ -12,26 +17,17 @@ jobs:
   check-orders:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Set up Python
-        uses: actions/setup-python@v5
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
-
-      - name: Install dependencies
-        run: pip install curl_cffi pypdf
-
-      - name: Run BSE Order Alert Script
-        env:
+      - run: pip install curl_cffi pypdf
+      - env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
         run: python bse_order_alerts.py
-
-      - name: Save seen order IDs
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "github-actions[bot]@https://github.com"
+      - run: |
+          git config user.name "github-actions"
+          git config user.email "github-actions@https://github.com"
           git add seen_orders.json
           git diff --quiet && git diff --staged --quiet || (git commit -m "Update seen orders" && git push)
