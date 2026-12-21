@@ -23,8 +23,8 @@ jobs:
           python-version: '3.11'
       - run: pip install curl_cffi pypdf
       - env:
-          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
-          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.CHAT_ID }}
         run: python bse_order_alerts.py
       - run: |
           git config user.name "github-actions"
