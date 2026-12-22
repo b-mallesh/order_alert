@@ -1,14 +1,16 @@
 name: BSE Order Alerts Poller
 
 on:
-  schedule:
-    - cron: '30-55/5 18 * * 0'
-    - cron: '*/5 19-23 * * 0'
-    - cron: '*/5 * * * 1-4'
-    - cron: '*/5 0-17 * * 5'
-    - cron: '0-25/5 18 * * 5'
-    - cron: '40 17 * * 6,0'
   workflow_dispatch:
+    inputs:
+      mode:
+        description: 'Run mode (auto, live, morning_digest, night_digest)'
+        required: false
+        default: 'auto'
+
+concurrency:
+  group: bse-order-alerts-lock
+  cancel-in-progress: false
 
 permissions:
   contents: write
@@ -25,6 +27,7 @@ jobs:
       - env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.CHAT_ID }}
+          RUN_MODE: ${{ github.event.inputs.mode }}
         run: python bse_order_alerts.py
       - run: |
           git config user.name "github-actions"
