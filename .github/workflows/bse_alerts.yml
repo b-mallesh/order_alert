@@ -14,6 +14,7 @@ concurrency:
 
 permissions:
   contents: write
+  actions: write
 
 jobs:
   check-orders:
@@ -34,3 +35,11 @@ jobs:
           git config user.email "actions@example.com"
           git add seen_orders.json
           git diff --quiet && git diff --staged --quiet || (git commit -m "Update seen orders" && git push)
+      - name: Clean up old workflow runs
+        if: always()
+        uses: Mattraks/delete-workflow-runs@v2
+        with:
+          token: ${{ github.token }}
+          repository: ${{ github.repository }}
+          retain_days: 0
+          keep_minimum_runs: 20
