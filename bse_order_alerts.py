@@ -117,14 +117,16 @@ def send_alert(o):
     )
     post_tg(msg)
 
-def send_digest(orders, dt_lbl):
+def send_digest(orders, title):
     if not orders:
-        post_tg(f"📅 <b>Weekend BSE Order Summary ({dt_lbl})</b>\n\nNo new Award of Order filings today.")
+        post_tg(f"📅 <b>{title}</b>\n\nNo new Award of Order filings in this window.")
         return
-    lines = [f"📅 <b>Weekend BSE Order Summary ({dt_lbl})</b> ({len(orders)} filings)\n"]
+    lines = [f"📅 <b>{title}</b> ({len(orders)} new filings)\n"]
     for i, o in enumerate(orders, 1):
+        mcap_str = f" | MCap: ₹{o['mcap']:,.0f} Cr" if o["mcap"] else ""
         lines.append(
-            f"<b>{i}. {esc(o['name'])}</b> (<code>{esc(o['scrip'])}</code>) — {esc(o['val'])}\n"
+            f"<b>{i}. {esc(o['name'])}</b> (<code>{esc(o['scrip'])}</code>) — {esc(o['val'])}{mcap_str}\n"
+            f"   🕒 {esc(o['dt'])}\n"
             f"   📝 {esc(o['head'])}\n"
             f"   📄 <a href='{PDF_BASE}{o['pdf']}'>PDF</a> | 🔍 <a href='https://{SCR_HOST}/company/{o['scrip']}/'>Screener</a>"
         )
@@ -132,10 +134,26 @@ def send_digest(orders, dt_lbl):
     for i in range(0, len(msg), 3800):
         post_tg(msg[i:i+3800])
 
+def get_run_mode(now):
+    # Check explicit mode from workflow input, otherwise auto-detect by IST time
+    explicit_mode = os.environ.get("RUN_MODE", "").strip().lower()
+    if explicit_mode in ("live", "morning_digest", "night_digest"):
+        return explicit_mode
+    
+    # Auto-detect based on IST clock (gives 15-min buffer for cron delays)
+    mins = now.hour * 60 + now.minute
+    if now.weekday() < 5 and (8 * 60 + 20) <= mins <= (8 * 60 + 50):
+        return "morning_digest"
+    if mins >= (23 * 60):
+        return "night_digest"
+    return "live"
+
 def run():
     now = get_ist_now()
     today = now.strftime("%Y%m%d")
-    weekend = now.weekday() in (5, 6)
+    mode = get_run_mode(now)
+    dt_lbl = now.strftime("%d-%b-%Y %I:%M %p IST")
+
     h = {"Referer": REFERER, "Origin": f"https://{WEB_HOST}", "Accept": "application/json, text/plain, */*"}
     p = {"pageno": 1, "strCat": "Company Update", "strPrevDate": today, "strScrip": "", "strSearch": "P", "strToDate": today, "strType": "C", "subcategory": "Award of Order / Receipt of Order"}
 
@@ -168,13 +186,16 @@ def run():
         })
         seen.add(nid)
 
-    if weekend:
-        send_digest(orders, now.strftime("%d-%b-%Y"))
+    if mode == "morning_digest":
+        send_digest(orders, f"Morning BSE Order Summary (12:00 AM – 8:30 AM | {now.strftime('%d-%b-%Y')})")
+    elif mode == "night_digest":
+        send_digest(orders, f"Nightly BSE Order Summary ({dt_lbl})")
     else:
         for o in orders:
             send_alert(o)
+
     save_seen(seen)
-    print(f"Done. Total new Award of Order alerts sent: {len(orders)}")
+    print(f"Mode: {mode} | Done. New alerts processed: {len(orders)}")
 
 if __name__ == "__main__":
     run()
